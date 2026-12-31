@@ -39,15 +39,91 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const stickyWrap = document.getElementById("tt-sticky-nav-wrapper");
   const siteHeader = document.getElementById("site-header");
-  window.addEventListener(
-    "scroll",
-    () => {
-      const scrolled = window.scrollY > 24;
-      if (stickyWrap) stickyWrap.classList.toggle("scrolled", scrolled);
-      if (siteHeader) siteHeader.classList.toggle("scrolled", scrolled);
-    },
-    { passive: true }
-  );
+  const dockItems = document.querySelectorAll(".tt-dock-item");
+  const trackedSectionIds = [
+    "hero",
+    "results",
+    "client-work",
+    "roast-spec",
+    "reels",
+    "calendar",
+    "analytics",
+    "experience",
+    "certifications",
+    "concept-archive",
+    "testimonials",
+    "contact",
+  ];
+  const trackedSections = trackedSectionIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+
+  let scrollLockUntil = 0;
+
+  function setActiveNavTarget(targetId) {
+    // Map sections cleanly to the 5 dock buttons when exact match exists, or nearest context
+    const dockTarget =
+      targetId === "results"
+        ? "hero"
+        : ["hero", "client-work", "roast-spec", "reels", "contact"].includes(targetId)
+          ? targetId
+          : "";
+
+    dockItems.forEach((item) => {
+      const hrefId = (item.getAttribute("href") || "").replace("#", "");
+      item.classList.toggle("active", Boolean(dockTarget && hrefId === dockTarget));
+    });
+  }
+
+  function updateScrollSpy() {
+    const scrolled = window.scrollY > 24;
+    if (stickyWrap) stickyWrap.classList.toggle("scrolled", scrolled);
+    if (siteHeader) siteHeader.classList.toggle("scrolled", scrolled);
+
+    if (Date.now() < scrollLockUntil) return;
+
+    const nearBottom =
+      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+    if (nearBottom) {
+      setActiveNavTarget("contact");
+      return;
+    }
+
+    const offset = (stickyWrap ? stickyWrap.offsetHeight : 120) + 40;
+    let currentId = "hero";
+    for (const sec of trackedSections) {
+      if (sec.getBoundingClientRect().top <= offset) {
+        currentId = sec.id;
+      }
+    }
+    setActiveNavTarget(currentId);
+  }
+
+  window.addEventListener("scroll", updateScrollSpy, { passive: true });
+  updateScrollSpy();
+
+  // Accurate click-scroll + immediate active highlight for bottom dock
+  document.querySelectorAll(".tt-dock-item").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("#")) return;
+      const targetId = href.slice(1);
+      const targetEl = document.getElementById(targetId);
+      if (!targetEl) return;
+
+      e.preventDefault();
+      scrollLockUntil = Date.now() + 750;
+      setActiveNavTarget(targetId);
+
+      if (targetId === "hero") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        const headerOffset = (stickyWrap ? stickyWrap.offsetHeight : 120) + 12;
+        const y = targetEl.getBoundingClientRect().top + window.scrollY - headerOffset;
+        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+      }
+    });
+  });
 
   /* ------------------------------------------------------------------------
      3. Mobile Navigation Drawer
